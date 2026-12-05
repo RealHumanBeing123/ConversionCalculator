@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SizeSage (offline)</title>
+<style>
+  :root {
+    --bg: #f6f7f8; --card: #ffffff; --text: #1d2125; --muted: #5d6670; --line: #dadfe4;
+    --accent: #4f46e5; --accent-dark: #4338ca; --on-accent: #ffffff; --soft: #eef0ff; --res-bg: #14181c; --res-text: #e6efe9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121416; --card: #1b1e21; --text: #e6e9ec; --muted: #9aa3ab; --line: #2c3237; --accent: #818cf8; --accent-dark: #a5b4fc; --on-accent: #0b0b0b; --soft: #23264a; --res-bg: #0b0d0f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); vertical-align: middle; margin-left: 8px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; }
+  button:hover { filter: brightness(1.08); }
+  button.secondary { background: transparent; color: var(--accent-dark); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  .tabs button { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  .tabs button[aria-selected=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .panel[hidden] { display: none; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 12px 0; }
+  .card h2 { font-size: 16px; margin: 0 0 8px; color: var(--accent-dark); }
+  .help { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chips button { background: var(--card); color: var(--text); border: 1px solid var(--line); padding: 4px 10px; font-size: 14px; }
+  .chips button[aria-pressed=true] { background: var(--soft); border-color: var(--accent); color: var(--accent-dark); font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+  .f { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); min-width: 0; }
+  input[type=text], input[type=number], select { font: 15px system-ui, sans-serif; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); min-width: 0; max-width: 100%; }
+  input.n { width: 140px; }
+  input.s { width: 90px; }
+  select.u { min-width: 210px; }
+  .result { background: var(--res-bg); color: var(--res-text); border-radius: 8px; padding: 12px 16px; margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+  .result .big { font: 600 24px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+  .result .un { color: #9aa3ab; }
+  .result button { margin-left: auto; padding: 3px 10px; font-size: 13px; }
+  .steps { color: var(--muted); font-size: 13px; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .err { color: #b91c1c; font-size: 13px; } @media (prefers-color-scheme: dark) { .err { color: #fca5a5; } }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 4px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td.num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-align: right; white-space: nowrap; }
+  tr.grp td { background: var(--soft); font-weight: 600; color: var(--accent-dark); border-top: 0; }
+  tr.sel td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  tr.click { cursor: pointer; } tr.click:hover td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .tw { overflow: auto; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 10px; font-size: 14px; }
+  .opts label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+  footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
+  @media (max-width: 700px) { .two { grid-template-columns: 1fr; } select.u { min-width: 0; width: 100%; } .f { flex: 1 1 140px; } input.n, input.s { width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>SizeSage <span class="badge">offline</span></h1>
+  <p class="sub">Convert between metric and imperial (and every other unit), work out download times, do percentages, and check paper and screen sizes. Everything runs on this page, on your computer. Nothing is sent anywhere.</p>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+
+  <section class="panel" id="p-convert" role="tabpanel">
+    <div class="chips" id="cats"></div>
+    <div class="card">
+      <div class="row">
+        <label class="f">Value<input class="n" type="text" id="cv" inputmode="decimal" autocomplete="off" spellcheck="false"></label>
+        <label class="f">From<select class="u" id="cf"></select></label>
+        <button type="button" class="secondary" id="cswap" title="Swap the two units" aria-label="Swap units">&#8646; Swap</button>
+        <label class="f">To<select class="u" id="ct"></select></label>
+        <label class="f">Rounding<select id="cp"><option value="s8">Smart (8 digits)</option><option value="s4">Smart (4 digits)</option><option value="s12">Smart (12 digits)</option><option value="d0">Whole number</option><option value="d1">1 decimal</option><option value="d2">2 decimals</option><option value="d4">4 decimals</option></select></label>
+      </div>
+      <div class="result"><span class="big" id="cr"></span><span class="un" id="cru"></span><button type="button" id="ccopy">Copy</button></div>
+      <div class="steps" id="cs"></div>
+      <div class="err" id="ce"></div>
+      <p class="help" id="cn"></p>
+    </div>
+    <div class="card">
+      <h2 id="allh">Same value in every unit</h2>
+      <div class="tw"><table id="all"></table></div>
+      <p class="help">Click a row to use it as the "To" unit. You can type fractions like 1 1/2 or 3/4 in the value box.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="p-everyday" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Height: feet and inches &#8644; centimeters</h2>
+      <div class="row">
+        <label class="f">Feet<input class="s" type="text" id="hft" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Inches<input class="s" type="text" id="hin" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Centimeters<input class="n" type="text" id="hcm" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Meters<input class="s" type="text" id="hm" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <p class="help">Type in any box and the others update. For example 5 feet 11 inches is 180.34 cm.</p>
+    </div>
+    <div class="card">
+      <h2>Body weight: stone and pounds &#8644; kilograms</h2>
+      <div class="row">
+        <label class="f">Stone<input class="s" type="text" id="wst" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Pounds (extra)<input class="s" type="text" id="wlb" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Total pounds<input class="n" type="text" id="wtl" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Kilograms<input class="n" type="text" id="wkg" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <p class="help">One stone is 14 pounds. Stone and pounds are still used for body weight in the UK and Ireland.</p>
+    </div>
+    <div class="card">
+      <h2>Oven temperature</h2>
+      <div class="row">
+        <label class="f">Temperature<input class="n" type="text" id="ot" inputmode="decimal" autocomplete="off" placeholder="180"></label>
+        <label class="f">In<select id="ou"><option value="C">&deg;C</option><option value="F">&deg;F</option></select></label>
+      </div>
+      <div class="steps" id="oo"></div>
+      <div class="tw" style="margin-top:8px"><table id="gas"></table></div>
+      <p class="help">Gas marks are used on UK and Irish ovens. For a fan (convection) oven, lower the &deg;C by about 20 compared with a standard oven. Always check your oven's own manual.</p>
+    </div>
+    <div class="card">
+      <h2>Cups and spoons</h2>
+      <div class="tw"><table id="cups"></table></div>
+      <p class="help">A US cup is not a metric cup, and a UK pint is bigger than a US pint. Use the Convert tab (Volume &amp; cooking) for any amount.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="p-data" role="tabpanel" hidden>
+    <div class="card">
+      <h2>How long will a download take?</h2>
+      <div class="row">
+        <label class="f">File size<input class="n" type="text" id="ds" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Unit<select id="dsu"></select></label>
+        <label class="f">Connection speed<input class="n" type="text" id="dr" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Unit<select id="dru"></select></label>
+        <label class="f">Real-world efficiency<select id="de"><option value="1">Perfect (100%)</option><option value="0.9" selected>Typical (90%)</option><option value="0.7">Busy network (70%)</option><option value="0.5">Poor (50%)</option></select></label>
+      </div>
+      <div class="result"><span class="big" id="dres"></span></div>
+      <div class="steps" id="dsteps"></div>
+      <p class="help">Speeds are usually sold in megabits per second (Mbit/s), but files are measured in megabytes (MB). There are 8 bits in a byte, so 100 Mbit/s is at most 12.5 MB/s.</p>
+    </div>
+    <div class="card">
+      <h2>How much data can I move in a given time?</h2>
+      <div class="row">
+        <label class="f">Speed or bit rate<input class="n" type="text" id="ts" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Unit<select id="tsu"></select></label>
+        <label class="f">Hours<input class="s" type="text" id="th" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Minutes<input class="s" type="text" id="tm" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <div class="result"><span class="big" id="tres"></span></div>
+      <div class="steps" id="tsteps"></div>
+      <p class="help">Handy for streaming: a video at 5 Mbit/s uses about 2.25 GB per hour.</p>
+    </div>
+    <div class="card">
+      <h2>Why does my drive show less space than the box says?</h2>
+      <div class="row">
+        <label class="f">Advertised size<input class="n" type="text" id="ks" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Unit<select id="ksu"><option value="GB">GB</option><option value="TB" selected>TB</option><option value="MB">MB</option></select></label>
+      </div>
+      <div class="result"><span class="big" id="kres"></span></div>
+      <p class="help">Makers count 1 GB as 1,000,000,000 bytes. Windows counts in 1,024s but still writes "GB", so it shows a smaller number. Nothing is missing: the two just use different units. The Convert tab's "Data size" category lists both.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="p-pct" role="tabpanel" hidden>
+    <div id="pcts"></div>
+  </section>
+
+  <section class="panel" id="p-paper" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Paper sizes</h2>
+      <div class="tw"><table id="paper"></table></div>
+      <p class="help">A sizes (A4 and so on) are used in most of the world. Letter, Legal and Tabloid are used in the US and Canada. Pixels are the size you need for a sharp print at that quality.</p>
+    </div>
+    <div class="card">
+      <h2>Image size and print size</h2>
+      <div class="row">
+        <label class="f">Width (pixels)<input class="n" type="text" id="ipw" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Height (pixels)<input class="n" type="text" id="iph" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Quality (dots per inch)<select id="idpi"><option value="72">72 (screen)</option><option value="150">150 (draft print)</option><option value="300" selected>300 (good print)</option><option value="600">600 (fine art)</option></select></label>
+      </div>
+      <div class="result"><span class="big" id="ires"></span></div>
+      <div class="row" style="margin-top:10px">
+        <label class="f">Print width<input class="n" type="text" id="ipcw" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Print height<input class="n" type="text" id="ipch" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Unit<select id="ipcu"><option value="cm">cm</option><option value="in">inches</option><option value="mm">mm</option></select></label>
+      </div>
+      <div class="result"><span class="big" id="ires2"></span></div>
+      <p class="help">The first result tells you how large the picture can print at the chosen quality. The second tells you how many pixels a print of that size needs.</p>
+    </div>
+    <div class="card">
+      <h2>Screen size</h2>
+      <div class="row">
+        <label class="f">Diagonal<input class="s" type="text" id="sd" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Unit<select id="sdu"><option value="in">inches</option><option value="cm">cm</option></select></label>
+        <label class="f">Shape (aspect ratio)<select id="sa"><option value="16:9">16:9 (most monitors and TVs)</option><option value="16:10">16:10</option><option value="21:9">21:9 (ultrawide)</option><option value="32:9">32:9 (super ultrawide)</option><option value="4:3">4:3 (older)</option><option value="3:2">3:2 (tablets and laptops)</option><option value="19.5:9">19.5:9 (phones)</option></select></label>
+        <label class="f">Resolution width<input class="s" type="text" id="sw" inputmode="decimal" autocomplete="off" placeholder="2560"></label>
+        <label class="f">Height<input class="s" type="text" id="sh" inputmode="decimal" autocomplete="off" placeholder="1440"></label>
+      </div>
+      <div class="result"><span class="big" id="sres"></span></div>
+      <div class="steps" id="ssteps"></div>
+      <p class="help">The diagonal is measured corner to corner. Pixel density (PPI) is how sharp the screen is: about 100 is fine for a desktop monitor, 220 or more looks very crisp, and phones are usually 400 or more.</p>
+    </div>
+  </section>
+
+  <footer>All the calculations use exact definitions (for example 1 inch is exactly 25.4 mm and 1 pound is exactly 0.45359237 kg), checked against an independent unit library. The results are for everyday use; for medical, legal or engineering work, double-check with your own sources. Months are averages (30.44 days) and years are 365.25 days.</footer>
+</main>
+<script>
+var SizeSageCore = (function () {
+// ================= SizeSage core (no page access) =================
+var M = "Metric", I = "Imperial & US", O = "Other";
+function U(id, n, s, f, g, extra) { var u = { id: id, n: n, s: s, f: f, g: g }; if (extra) for (var k in extra) u[k] = extra[k]; return u; }
+var USGAL = 3.785411784, UKGAL = 4.54609;
+var CATS = [
+  { id: "length", n: "Length", base: "m", def: ["mi", "km", 1], units: [
+    U("nm", "nanometer", "nm", 1e-9, M), U("um", "micrometer", "µm", 1e-6, M), U("mm", "millimeter", "mm", 0.001, M), U("cm", "centimeter", "cm", 0.01, M), U("m", "meter", "m", 1, M), U("km", "kilometer", "km", 1000, M),
+    U("in", "inch", "in", 0.0254, I), U("ft", "foot", "ft", 0.3048, I), U("yd", "yard", "yd", 0.9144, I), U("mi", "mile", "mi", 1609.344, I), U("nmi", "nautical mile", "nmi", 1852, O), U("fur", "furlong", "fur", 201.168, I), U("ly", "light-year", "ly", 9460730472580800, O)] },
+  { id: "area", n: "Area", base: "m²", def: ["acre", "ha", 1], units: [
+    U("mm2", "square millimeter", "mm²", 1e-6, M), U("cm2", "square centimeter", "cm²", 1e-4, M), U("m2", "square meter", "m²", 1, M), U("ha", "hectare", "ha", 10000, M), U("km2", "square kilometer", "km²", 1e6, M),
+    U("in2", "square inch", "in²", 0.00064516, I), U("ft2", "square foot", "ft²", 0.09290304, I), U("yd2", "square yard", "yd²", 0.83612736, I), U("acre", "acre", "ac", 4046.8564224, I), U("mi2", "square mile", "mi²", 2589988.110336, I)] },
+  { id: "volume", n: "Volume & cooking", base: "L", def: ["usgal", "L", 1], units: [
+    U("ml", "milliliter", "mL", 0.001, M), U("cl", "centiliter", "cL", 0.01, M), U("L", "liter", "L", 1, M), U("m3", "cubic meter", "m³", 1000, M), U("cmcup", "metric cup (250 mL)", "metric cup", 0.25, M), U("mtbsp", "metric tablespoon (15 mL)", "metric tbsp", 0.015, M), U("mtsp", "metric teaspoon (5 mL)", "metric tsp", 0.005, M),
+    U("ustsp", "US teaspoon", "tsp", 0.00492892159375, I), U("ustbsp", "US tablespoon", "tbsp", 0.01478676478125, I), U("usfloz", "US fluid ounce", "fl oz", 0.0295735295625, I), U("uscup", "US cup", "cup", 0.2365882365, I), U("uspt", "US pint", "pt", 0.473176473, I), U("usqt", "US quart", "qt", 0.946352946, I), U("usgal", "US gallon", "gal", USGAL, I),
+    U("ukfloz", "UK (imperial) fluid ounce", "UK fl oz", 0.0284130625, I), U("ukpt", "UK (imperial) pint", "UK pt", 0.56826125, I), U("ukqt", "UK (imperial) quart", "UK qt", 1.1365225, I), U("ukgal", "UK (imperial) gallon", "UK gal", UKGAL, I),
+    U("in3", "cubic inch", "in³", 0.016387064, I), U("ft3", "cubic foot", "ft³", 28.316846592, I), U("yd3", "cubic yard", "yd³", 764.554857984, I)] },
+  { id: "mass", n: "Weight & mass", base: "kg", def: ["lb", "kg", 1], units: [
+    U("ug", "microgram", "µg", 1e-9, M), U("mg", "milligram", "mg", 1e-6, M), U("g", "gram", "g", 0.001, M), U("kg", "kilogram", "kg", 1, M), U("t", "metric ton (tonne)", "t", 1000, M),
+    U("oz", "ounce", "oz", 0.028349523125, I), U("lb", "pound", "lb", 0.45359237, I), U("st", "stone", "st", 6.35029318, I), U("ston", "US ton (short ton)", "US ton", 907.18474, I), U("lton", "UK ton (long ton)", "UK ton", 1016.0469088, I), U("ozt", "troy ounce", "oz t", 0.0311034768, O), U("ct", "carat", "ct", 0.0002, O)] },
+  { id: "temp", n: "Temperature", base: "K", def: ["F", "C", 98.6], units: [
+    U("C", "degrees Celsius", "°C", null, M, { to: function (v) { return v + 273.15; }, from: function (b) { return b - 273.15; } }),
+    U("F", "degrees Fahrenheit", "°F", null, I, { to: function (v) { return (v - 32) * 5 / 9 + 273.15; }, from: function (b) { return (b - 273.15) * 9 / 5 + 32; } }),
+    U("K", "kelvin", "K", 1, O), U("R", "degrees Rankine", "°R", 5 / 9, O)] },
+  { id: "speed", n: "Speed", base: "m/s", def: ["mph", "kmh", 60], units: [
+    U("ms", "meters per second", "m/s", 1, M), U("kmh", "kilometers per hour", "km/h", 1 / 3.6, M), U("mph", "miles per hour", "mph", 0.44704, I), U("fts", "feet per second", "ft/s", 0.3048, I), U("kn", "knots", "kn", 1852 / 3600, O), U("mach", "Mach (at sea level, 15°C)", "Mach", 340.29, O)] },
+  { id: "time", n: "Time", base: "s", def: ["h", "min", 1], units: [
+    U("ms_", "millisecond", "ms", 0.001, O), U("s", "second", "s", 1, O), U("min", "minute", "min", 60, O), U("h", "hour", "h", 3600, O), U("d", "day", "d", 86400, O), U("wk", "week", "wk", 604800, O), U("mo", "month (average)", "mo", 2629746, O), U("yr", "year (365.25 days)", "yr", 31557600, O)] },
+  { id: "data", n: "Data size", base: "byte", def: ["GiB", "GB", 100], units: [
+    U("bit", "bit", "bit", 0.125, O), U("B", "byte", "B", 1, O),
+    U("KB", "kilobyte (1,000 bytes)", "KB", 1e3, M), U("MB", "megabyte", "MB", 1e6, M), U("GB", "gigabyte", "GB", 1e9, M), U("TB", "terabyte", "TB", 1e12, M), U("PB", "petabyte", "PB", 1e15, M),
+    U("KiB", "kibibyte (1,024 bytes)", "KiB", 1024, I), U("MiB", "mebibyte", "MiB", Math.pow(1024, 2), I), U("GiB", "gibibyte", "GiB", Math.pow(1024, 3), I), U("TiB", "tebibyte", "TiB", Math.pow(1024, 4), I), U("PiB", "pebibyte", "PiB", Math.pow(1024, 5), I)],
+    gnames: { M: "Decimal (1 KB = 1,000 bytes)", I: "Binary (1 KiB = 1,024 bytes)" } },
+  { id: "rate", n: "Data speed", base: "bit/s", def: ["Mbps", "MBps", 100], units: [
+    U("bps", "bits per second", "bit/s", 1, O), U("kbps", "kilobits per second", "kbit/s", 1e3, M), U("Mbps", "megabits per second", "Mbit/s", 1e6, M), U("Gbps", "gigabits per second", "Gbit/s", 1e9, M),
+    U("Bps", "bytes per second", "B/s", 8, O), U("KBps", "kilobytes per second", "KB/s", 8e3, M), U("MBps", "megabytes per second", "MB/s", 8e6, M), U("GBps", "gigabytes per second", "GB/s", 8e9, M),
+    U("KiBps", "kibibytes per second", "KiB/s", 8 * 1024, I), U("MiBps", "mebibytes per second", "MiB/s", 8 * Math.pow(1024, 2), I)],
+    gnames: { M: "Decimal", I: "Binary" } },
+  { id: "energy", n: "Energy", base: "J", def: ["kcal", "kJ", 100], units: [
+    U("J", "joule", "J", 1, M), U("kJ", "kilojoule", "kJ", 1000, M), U("MJ", "megajoule", "MJ", 1e6, M), U("Wh", "watt-hour", "Wh", 3600, M), U("kWh", "kilowatt-hour", "kWh", 3.6e6, M), U("cal", "calorie (small)", "cal", 4.184, O), U("kcal", "kilocalorie (food Calorie)", "kcal", 4184, O),
+    U("BTU", "British thermal unit", "BTU", 1055.05585262, I), U("ftlbf", "foot-pound", "ft·lbf", 1.3558179483314004, I), U("therm", "therm (US)", "therm", 105480400, I)] },
+  { id: "power", n: "Power", base: "W", def: ["hp", "kW", 1], units: [
+    U("W", "watt", "W", 1, M), U("kW", "kilowatt", "kW", 1000, M), U("MW", "megawatt", "MW", 1e6, M), U("hpm", "metric horsepower (PS)", "PS", 735.49875, M),
+    U("hp", "horsepower (mechanical)", "hp", 745.69987158227022, I), U("btuh", "BTU per hour", "BTU/h", 0.29307107, I)] },
+  { id: "pressure", n: "Pressure", base: "Pa", def: ["psi", "bar", 32], units: [
+    U("Pa", "pascal", "Pa", 1, M), U("kPa", "kilopascal", "kPa", 1000, M), U("bar", "bar", "bar", 100000, M), U("mbar", "millibar", "mbar", 100, M),
+    U("psi", "pounds per square inch", "psi", 6894.757293168, I), U("inHg", "inches of mercury", "inHg", 3386.389, I), U("atm", "atmosphere", "atm", 101325, O), U("mmHg", "millimeters of mercury", "mmHg", 133.322387415, O)] },
+  { id: "fuel", n: "Fuel economy", base: "km/L", def: ["mpgus", "l100", 30], note: "Higher is better for mpg and km/L, lower is better for L/100 km, so the numbers move in opposite directions.", units: [
+    U("l100", "liters per 100 km", "L/100 km", null, M, { to: function (v) { return 100 / v; }, from: function (b) { return 100 / b; } }),
+    U("kml", "kilometers per liter", "km/L", 1, M),
+    U("mpgus", "miles per US gallon", "mpg (US)", 1.609344 / USGAL, I), U("mpguk", "miles per UK gallon", "mpg (UK)", 1.609344 / UKGAL, I)] },
+  { id: "angle", n: "Angle", base: "deg", def: ["rad", "deg", 1], units: [
+    U("deg", "degree", "°", 1, O), U("rad", "radian", "rad", 180 / Math.PI, O), U("grad", "gradian", "grad", 0.9, O), U("turn", "full turn", "turn", 360, O), U("arcmin", "arcminute", "′", 1 / 60, O), U("arcsec", "arcsecond", "″", 1 / 3600, O)] }
+];
+var CATMAP = {}; CATS.forEach(function (c) { CATMAP[c.id] = c; c.map = {}; c.units.forEach(function (u) { c.map[u.id] = u; }); });
+
+function convert(cat, from, to, v) {
+  var c = CATMAP[cat], a = c.map[from], b = c.map[to];
+  var base = a.to ? a.to(v) : v * a.f;
+  return b.from ? b.from(base) : base / b.f;
+}
+
+// ---- number parsing and formatting
+function parseNum(str) {
+  var s = String(str).trim().replace(/[_ ]/g, " ");
+  if (s === "") return NaN;
+  var m;
+  if ((m = /^([+-]?)(\d+)\s+(\d+)\s*\/\s*(\d+)$/.exec(s))) return (m[1] === "-" ? -1 : 1) * (+m[2] + (+m[3]) / (+m[4]));
+  if ((m = /^([+-]?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(s))) return +m[1] / +m[2];
+  s = s.replace(/\s+/g, "");
+  if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");
+  else if (/^[+-]?\d+,\d+$/.test(s)) s = s.replace(",", ".");
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return NaN;
+  return parseFloat(s);
+}
+function group(str) { return str.replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+function formatNum(x, mode) {
+  if (typeof x !== "number" || !isFinite(x)) return "—";
+  mode = mode || { sig: 8 };
+  if (x === 0) return "0";
+  var ax = Math.abs(x), s;
+  if (mode.dec !== undefined) {
+    if (ax >= 1e21) return x.toExponential(4);
+    s = x.toFixed(mode.dec);
+    var neg = s.charAt(0) === "-"; if (neg) s = s.slice(1);
+    var parts = s.split("."); parts[0] = group(parts[0]);
+    return (neg ? "-" : "") + parts.join(".");
+  }
+  var sig = mode.sig || 8;
+  if (ax >= 1e15 || ax < 1e-6) { s = x.toExponential(sig - 1); return s.replace(/\.?0+e/, "e").replace("e+", "e"); }
+  var p = parseFloat(x.toPrecision(sig));
+  s = String(p);
+  if (/e/.test(s)) s = p.toFixed(Math.min(20, Math.max(0, sig - Math.floor(Math.log10(Math.abs(p))) - 1)));
+  var neg2 = s.charAt(0) === "-"; if (neg2) s = s.slice(1);
+  var pt = s.split("."); pt[0] = group(pt[0]);
+  return (neg2 ? "-" : "") + pt.join(".");
+}
+
+// ---- data calculators
+var SIZE_UNITS = { B: 1, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12, KiB: 1024, MiB: 1048576, GiB: 1073741824, TiB: 1099511627776 };
+var RATE_UNITS = { kbps: 1e3 / 8, Mbps: 1e6 / 8, Gbps: 1e9 / 8, KBps: 1e3, MBps: 1e6, GBps: 1e9 };  // bytes per second
+function fmtDuration(sec) {
+  if (!isFinite(sec) || sec < 0) return "—";
+  if (sec < 1) return sec === 0 ? "0 seconds" : "less than a second";
+  var r = Math.round(sec), d = Math.floor(r / 86400), h = Math.floor(r % 86400 / 3600), m = Math.floor(r % 3600 / 60), s = r % 60, out = [];
+  if (d) out.push(d + (d === 1 ? " day" : " days"));
+  if (h) out.push(h + (h === 1 ? " hour" : " hours"));
+  if (m) out.push(m + (m === 1 ? " minute" : " minutes"));
+  if (s && !d) out.push(s + (s === 1 ? " second" : " seconds"));
+  return out.join(" ") || "0 seconds";
+}
+function bestSize(bytes, binary) {
+  var units = binary ? [["B", 1], ["KiB", 1024], ["MiB", 1048576], ["GiB", 1073741824], ["TiB", 1099511627776]] : [["B", 1], ["KB", 1e3], ["MB", 1e6], ["GB", 1e9], ["TB", 1e12], ["PB", 1e15]];
+  var k = 0; while (k < units.length - 1 && bytes >= units[k + 1][1]) k++;
+  return { v: bytes / units[k][1], u: units[k][0] };
+}
+function downloadTime(size, sizeUnit, rate, rateUnit, eff) {
+  var bytes = size * SIZE_UNITS[sizeUnit], bps = rate * RATE_UNITS[rateUnit] * eff;
+  return { seconds: bytes / bps, effectiveMBps: bps / 1e6 };
+}
+
+// ---- percentages (each returns {r: result number, steps: text})
+var PCT = {
+  of: function (p, y) { return { r: p / 100 * y, steps: p + "% of " + y + " = " + p + " ÷ 100 × " + y }; },
+  isWhat: function (x, y) { return { r: x / y * 100, steps: x + " ÷ " + y + " × 100" }; },
+  change: function (a, b) { return { r: (b - a) / Math.abs(a) * 100, steps: "(" + b + " − " + a + ") ÷ " + Math.abs(a) + " × 100" }; },
+  up: function (y, p) { return { r: y * (1 + p / 100), steps: y + " × (1 + " + p + " ÷ 100)" }; },
+  down: function (y, p) { return { r: y * (1 - p / 100), steps: y + " × (1 − " + p + " ÷ 100)" }; },
+  original: function (after, p, dir) { var k = dir === "off" ? 1 - p / 100 : 1 + p / 100; return { r: after / k, steps: after + " ÷ (" + (dir === "off" ? "1 − " : "1 + ") + p + " ÷ 100)" }; }
+};
+
+// ---- paper and screens
+var PAPER = [
+  ["A0", 841, 1189], ["A1", 594, 841], ["A2", 420, 594], ["A3", 297, 420], ["A4", 210, 297], ["A5", 148, 210], ["A6", 105, 148], ["A7", 74, 105], ["B4", 250, 353], ["B5", 176, 250],
+  ["US Letter", 215.9, 279.4], ["US Legal", 215.9, 355.6], ["Tabloid / Ledger", 279.4, 431.8], ["Statement", 139.7, 215.9], ["Executive", 184.15, 266.7]
+];
+function screenSize(diagIn, aw, ah) {
+  var k = diagIn / Math.sqrt(aw * aw + ah * ah);
+  return { w: aw * k, h: ah * k };
+}
+function ppi(wpx, hpx, diagIn) { return Math.sqrt(wpx * wpx + hpx * hpx) / diagIn; }
+var GAS = [[0.25, 110, 225, "Very cool"], [0.5, 120, 250, "Very cool"], [1, 140, 275, "Cool"], [2, 150, 300, "Cool"], [3, 160, 325, "Moderate"], [4, 180, 350, "Moderate"], [5, 190, 375, "Moderately hot"], [6, 200, 400, "Hot"], [7, 220, 425, "Hot"], [8, 230, 450, "Very hot"], [9, 240, 475, "Very hot"]];
+function nearestGas(c) { var best = null, bd = 1e9; GAS.forEach(function (g) { var d = Math.abs(g[1] - c); if (d < bd) { bd = d; best = g; } }); return best; }
+function gasLabel(x) { return x === 0.25 ? "¼" : (x === 0.5 ? "½" : String(x)); }
+
+if (false) module.exports = { CATS: CATS, CATMAP: CATMAP, convert: convert, parseNum: parseNum, formatNum: formatNum, fmtDuration: fmtDuration, downloadTime: downloadTime, bestSize: bestSize, PCT: PCT, PAPER: PAPER, screenSize: screenSize, ppi: ppi, GAS: GAS, nearestGas: nearestGas, SIZE_UNITS: SIZE_UNITS, RATE_UNITS: RATE_UNITS };
+
+return { CATS: CATS, CATMAP: CATMAP, convert: convert, parseNum: parseNum, formatNum: formatNum, fmtDuration: fmtDuration, downloadTime: downloadTime, bestSize: bestSize, PCT: PCT, PAPER: PAPER, screenSize: screenSize, ppi: ppi, GAS: GAS, nearestGas: nearestGas, SIZE_UNITS: SIZE_UNITS, RATE_UNITS: RATE_UNITS };
+})();
+
+// ================= SizeSage UI =================
+(function () {
+  "use strict";
+  if (typeof document === "undefined") return;
+  var C = SizeSageCore;
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function num(id) { return C.parseNum($(id).value); }
+  function on(ids, fn) { ids.forEach(function (id) { $(id).addEventListener("input", fn); $(id).addEventListener("change", fn); }); }
+  function fmt(x, dec) { return C.formatNum(x, dec === undefined ? { sig: 8 } : { dec: dec }); }
+  function setIf(id, val) { if (document.activeElement !== $(id)) $(id).value = val; }
+  function raw(x, d) { return isFinite(x) ? String(parseFloat(x.toFixed(d === undefined ? 4 : d))) : ""; }
+
+  // ---------- tabs
+  var TABS = [["convert", "Convert"], ["everyday", "Everyday"], ["data", "Data & downloads"], ["pct", "Percentages"], ["paper", "Paper & screens"]];
+  var tabs = $("tabs");
+  TABS.forEach(function (t, i) {
+    var b = el("button", "", t[1]); b.type = "button"; b.setAttribute("role", "tab"); b.id = "t-" + t[0];
+    b.addEventListener("click", function () { showTab(t[0]); });
+    tabs.appendChild(b);
+  });
+  function showTab(id) {
+    TABS.forEach(function (t) {
+      $("p-" + t[0]).hidden = t[0] !== id;
+      $("t-" + t[0]).setAttribute("aria-selected", t[0] === id ? "true" : "false");
+    });
+  }
+
+  // ---------- convert
+  var cat = C.CATS[0], cFrom, cTo;
+  var GORDER = ["M", "I", "O"], GKEY = { "Metric": "M", "Imperial & US": "I", "Other": "O" };
+  function gname(c, g) { if (c.gnames && c.gnames[g]) return c.gnames[g]; return g === "M" ? "Metric" : g === "I" ? "Imperial & US" : "Other"; }
+  function gkey(u) { return GKEY[u.g]; }
+  function fillSelect(sel, c, cur) {
+    clear(sel);
+    GORDER.forEach(function (g) {
+      var us = c.units.filter(function (u) { return gkey(u) === g; });
+      if (!us.length) return;
+      var og = document.createElement("optgroup"); og.label = gname(c, g);
+      us.forEach(function (u) { var o = el("option", "", u.n + " (" + u.s + ")"); o.value = u.id; og.appendChild(o); });
+      sel.appendChild(og);
+    });
+    sel.value = cur;
+  }
+  function setCat(c) {
+    cat = c; cFrom = c.def[0]; cTo = c.def[1];
+    fillSelect($("cf"), c, cFrom); fillSelect($("ct"), c, cTo);
+    $("cv").value = String(c.def[2]);
+    $("cn").textContent = c.note || "";
+    Array.prototype.forEach.call($("cats").children, function (b) { b.setAttribute("aria-pressed", b.dataset.id === c.id ? "true" : "false"); });
+    calc();
+  }
+  C.CATS.forEach(function (c) {
+    var b = el("button", "", c.n); b.type = "button"; b.dataset.id = c.id; b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", function () { setCat(c); });
+    $("cats").appendChild(b);
+  });
+  function precMode() {
+    var p = $("cp").value;
+    return p.charAt(0) === "s" ? { sig: +p.slice(1) } : { dec: +p.slice(1) };
+  }
+  var lastResult = "";
+  function calc() {
+    cFrom = $("cf").value; cTo = $("ct").value;
+    var v = num("cv"), txt = $("cv").value.trim(), err = $("ce");
+    err.textContent = "";
+    var fu = cat.map[cFrom], tu = cat.map[cTo];
+    if (isNaN(v)) {
+      $("cr").textContent = "—"; $("cru").textContent = ""; $("cs").textContent = "";
+      if (txt) err.textContent = "I can't read that as a number. Try something like 12.5, 1,234 or 1 1/2.";
+      lastResult = ""; allTable(NaN); return;
+    }
+    if (cat.id === "fuel" && (v === 0 && fu.id === "l100" || v <= 0 && fu.id !== "l100") ) {
+      $("cr").textContent = "—"; $("cru").textContent = ""; $("cs").textContent = "";
+      err.textContent = "Fuel economy has to be greater than zero."; lastResult = ""; allTable(NaN); return;
+    }
+    var r = C.convert(cat.id, cFrom, cTo, v), m = precMode(), t = C.formatNum(r, m);
+    $("cr").textContent = t; $("cru").textContent = tu.n; lastResult = t.replace(/,/g, "");
+    $("cs").textContent = C.formatNum(v, { sig: 12 }) + " " + fu.s + " = " + t + " " + tu.s;
+    allTable(v);
+  }
+  function allTable(v) {
+    var t = $("all"); clear(t);
+    $("allh").textContent = "Same value in every " + cat.n.toLowerCase() + " unit";
+    if (isNaN(v)) return;
+    var head = el("tr"); ["Unit", "Value", "Symbol"].forEach(function (h, i) { var th = el("th", "", h); if (i === 1) th.style.textAlign = "right"; head.appendChild(th); }); t.appendChild(head);
+    var m = precMode();
+    GORDER.forEach(function (g) {
+      var us = cat.units.filter(function (u) { return gkey(u) === g; });
+      if (!us.length) return;
+      if (cat.units.some(function (u) { return gkey(u) !== g; })) { var gr = el("tr", "grp"); var td = el("td", "", gname(cat, g)); td.colSpan = 3; gr.appendChild(td); t.appendChild(gr); }
+      us.forEach(function (u) {
+        var tr = el("tr", "click" + (u.id === cTo ? " sel" : ""));
+        tr.appendChild(el("td", "", u.n));
+        var val = u.id === cFrom ? v : C.convert(cat.id, cFrom, u.id, v);
+        tr.appendChild(el("td", "num", C.formatNum(val, m)));
+        tr.appendChild(el("td", "", u.s));
+        tr.addEventListener("click", function () { $("ct").value = u.id; calc(); });
+        t.appendChild(tr);
+      });
+    });
+  }
+  on(["cv", "cf", "ct", "cp"], calc);
+  $("cswap").addEventListener("click", function () { var a = $("cf").value; $("cf").value = $("ct").value; $("ct").value = a; calc(); });
+  $("ccopy").addEventListener("click", function () {
+    if (!lastResult) return;
+    var b = $("ccopy");
+    function done(ok) { b.textContent = ok ? "Copied" : "Press Ctrl+C"; setTimeout(function () { b.textContent = "Copy"; }, 1200); }
+    try { navigator.clipboard.writeText(lastResult).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
+  });
+
+  // ---------- everyday: height
+  function heightFrom(totalIn, src) {
+    if (!isFinite(totalIn)) return;
+    var ft = Math.floor(totalIn / 12 + 1e-9), inch = totalIn - ft * 12;
+    if (src !== "ft") { setIf("hft", String(ft)); setIf("hin", raw(inch, 2)); }
+    if (src !== "cm") setIf("hcm", raw(totalIn * 2.54, 2));
+    if (src !== "m") setIf("hm", raw(totalIn * 0.0254, 3));
+  }
+  on(["hft", "hin"], function () { var f = num("hft"), i = num("hin"); if (isNaN(f)) f = 0; if (isNaN(i)) i = 0; if (!$("hft").value.trim() && !$("hin").value.trim()) return; heightFrom(f * 12 + i, "ft"); });
+  on(["hcm"], function () { heightFrom(num("hcm") / 2.54, "cm"); });
+  on(["hm"], function () { heightFrom(num("hm") / 0.0254, "m"); });
+  // weight
+  function weightFrom(lb, src) {
+    if (!isFinite(lb)) return;
+    if (src !== "st") { var st = Math.floor(lb / 14 + 1e-9); setIf("wst", String(st)); setIf("wlb", raw(lb - st * 14, 2)); }
+    if (src !== "tl") setIf("wtl", raw(lb, 2));
+    if (src !== "kg") setIf("wkg", raw(lb * 0.45359237, 2));
+  }
+  on(["wst", "wlb"], function () { var s = num("wst"), l = num("wlb"); if (isNaN(s)) s = 0; if (isNaN(l)) l = 0; if (!$("wst").value.trim() && !$("wlb").value.trim()) return; weightFrom(s * 14 + l, "st"); });
+  on(["wtl"], function () { weightFrom(num("wtl"), "tl"); });
+  on(["wkg"], function () { weightFrom(num("wkg") / 0.45359237, "kg"); });
+  // oven
+  function buildGas() {
+    var t = $("gas"); clear(t);
+    var h = el("tr"); ["Gas mark", "°C", "°F", "Heat", "Fan oven °C"].forEach(function (x) { h.appendChild(el("th", "", x)); }); t.appendChild(h);
+    C.GAS.forEach(function (g) {
+      var tr = el("tr"); tr.dataset.mark = g[0];
+      [C.GAS && "" + gl(g[0]), g[1], g[2], g[3], g[1] - 20].forEach(function (x) { tr.appendChild(el("td", "", String(x))); });
+      t.appendChild(tr);
+    });
+  }
+  function gl(x) { return x === 0.25 ? "¼" : x === 0.5 ? "½" : String(x); }
+  function oven() {
+    var v = num("ot"), out = $("oo"); clear(out);
+    Array.prototype.forEach.call($("gas").querySelectorAll("tr"), function (r) { r.classList.remove("sel"); });
+    if (isNaN(v)) { out.textContent = ""; return; }
+    var c = $("ou").value === "C" ? v : (v - 32) * 5 / 9, f = $("ou").value === "F" ? v : v * 9 / 5 + 32;
+    var g = C.nearestGas(c), txt = fmt(c, 0) + " °C = " + fmt(f, 0) + " °F";
+    if (c >= 100 && c <= 250) { txt += ". Nearest gas mark: " + gl(g[0]) + " (" + g[3].toLowerCase() + ")"; Array.prototype.forEach.call($("gas").querySelectorAll("tr"), function (r) { if (r.dataset.mark === String(g[0])) r.classList.add("sel"); }); }
+    else txt += ". (Outside the usual gas mark range.)";
+    txt += ". For a fan oven: about " + fmt(c - 20, 0) + " °C.";
+    out.textContent = txt;
+  }
+  on(["ot", "ou"], oven);
+  // cups
+  function buildCups() {
+    var t = $("cups"); clear(t);
+    var h = el("tr"); ["Measure", "Milliliters (mL)", "US fluid ounces"].forEach(function (x, i) { var th = el("th", "", x); if (i) th.style.textAlign = "right"; h.appendChild(th); }); t.appendChild(h);
+    var vol = C.CATMAP.volume;
+    [["ustsp", "US teaspoon"], ["mtsp", "Metric teaspoon"], ["ustbsp", "US tablespoon"], ["mtbsp", "Metric tablespoon"], ["usfloz", "US fluid ounce"], ["ukfloz", "UK fluid ounce"], ["uscup", "US cup"], ["cmcup", "Metric cup"], ["uspt", "US pint"], ["ukpt", "UK (imperial) pint"], ["usqt", "US quart"], ["ukqt", "UK (imperial) quart"], ["usgal", "US gallon"], ["ukgal", "UK (imperial) gallon"]].forEach(function (p) {
+      var tr = el("tr"); tr.appendChild(el("td", "", "1 " + p[1]));
+      tr.appendChild(el("td", "num", C.formatNum(C.convert("volume", p[0], "ml", 1), { sig: 6 })));
+      tr.appendChild(el("td", "num", C.formatNum(C.convert("volume", p[0], "usfloz", 1), { sig: 5 })));
+      t.appendChild(tr);
+    });
+  }
+
+  // ---------- data
+  var SU = { B: "bytes (B)", KB: "kilobytes (KB)", MB: "megabytes (MB)", GB: "gigabytes (GB)", TB: "terabytes (TB)", KiB: "kibibytes (KiB)", MiB: "mebibytes (MiB)", GiB: "gibibytes (GiB)", TiB: "tebibytes (TiB)" };
+  var RU = { kbps: "kilobits/s (kbit/s)", Mbps: "megabits/s (Mbit/s)", Gbps: "gigabits/s (Gbit/s)", KBps: "kilobytes/s (KB/s)", MBps: "megabytes/s (MB/s)", GBps: "gigabytes/s (GB/s)" };
+  function fillMap(id, map, cur) { var s = $(id); Object.keys(map).forEach(function (k) { var o = el("option", "", map[k]); o.value = k; s.appendChild(o); }); s.value = cur; }
+  fillMap("dsu", SU, "GB"); fillMap("dru", RU, "Mbps"); fillMap("tsu", RU, "Mbps");
+  var UNIT_SHORT = { kbps: "kbit/s", Mbps: "Mbit/s", Gbps: "Gbit/s", KBps: "KB/s", MBps: "MB/s", GBps: "GB/s" };
+  function dl() {
+    var s = num("ds"), r = num("dr"), e = +$("de").value, big = $("dres");
+    if (isNaN(s) || isNaN(r) || s < 0 || r <= 0) { big.textContent = "—"; $("dsteps").textContent = ""; return; }
+    var d = C.downloadTime(s, $("dsu").value, r, $("dru").value, e);
+    big.textContent = C.fmtDuration(d.seconds);
+    $("dsteps").textContent = fmt(s) + " " + $("dsu").value + " at " + fmt(r) + " " + UNIT_SHORT[$("dru").value] + " × " + Math.round(e * 100) + "% ≈ " + C.formatNum(d.effectiveMBps, { sig: 4 }) + " MB/s real speed (" + C.formatNum(d.effectiveMBps * 8, { sig: 4 }) + " Mbit/s)";
+  }
+  on(["ds", "dsu", "dr", "dru", "de"], dl);
+  function tr_() {
+    var r = num("ts"), h = num("th"), m = num("tm"); if (isNaN(h)) h = 0; if (isNaN(m)) m = 0;
+    var big = $("tres");
+    if (isNaN(r) || r < 0 || h < 0 || m < 0) { big.textContent = "—"; $("tsteps").textContent = ""; return; }
+    var sec = h * 3600 + m * 60, bytes = r * C.RATE_UNITS[$("tsu").value] * sec;
+    var a = C.bestSize(bytes, false), b = C.bestSize(bytes, true);
+    big.textContent = C.formatNum(a.v, { sig: 5 }) + " " + a.u;
+    $("tsteps").textContent = "= " + C.formatNum(b.v, { sig: 5 }) + " " + b.u + " (binary), over " + C.fmtDuration(sec) + " at " + fmt(r) + " " + UNIT_SHORT[$("tsu").value];
+  }
+  on(["ts", "tsu", "th", "tm"], tr_);
+  function drive() {
+    var s = num("ks"), big = $("kres");
+    if (isNaN(s) || s <= 0) { big.textContent = "—"; return; }
+    var bytes = s * C.SIZE_UNITS[$("ksu").value], b = C.bestSize(bytes, true);
+    big.textContent = fmt(s) + " " + $("ksu").value + " = " + C.formatNum(b.v, { dec: 2 }) + " " + b.u + (b.u === "GiB" || b.u === "TiB" ? " (Windows shows this as " + C.formatNum(b.v, { dec: 2 }) + " " + b.u.replace("i", "") + ")" : "");
+  }
+  on(["ks", "ksu"], drive);
+
+  // ---------- percentages
+  var pcts = $("pcts");
+  function pctCard(o) {
+    var card = el("div", "card"); card.appendChild(el("h2", "", o.title));
+    var row = el("div", "row"), ids = [];
+    o.fields.forEach(function (f, i) {
+      var lab = el("label", "f", f.label);
+      if (f.options) { var s = el("select"); f.options.forEach(function (op) { var x = el("option", "", op[1]); x.value = op[0]; s.appendChild(x); }); s.value = f.def; lab.appendChild(s); f.node = s; }
+      else { var inp = el("input", "s"); inp.type = "text"; inp.inputMode = "decimal"; inp.autocomplete = "off"; inp.value = f.def; lab.appendChild(inp); f.node = inp; inp.style.width = "110px"; }
+      row.appendChild(lab);
+    });
+    card.appendChild(row);
+    var res = el("div", "result"), big = el("span", "big"); res.appendChild(big); card.appendChild(res);
+    var st = el("div", "steps"); card.appendChild(st);
+    function run() {
+      var vals = o.fields.map(function (f) { return f.options ? f.node.value : C.parseNum(f.node.value); });
+      if (vals.some(function (v) { return typeof v === "number" && isNaN(v); })) { big.textContent = "—"; st.textContent = ""; return; }
+      var out = o.calc(vals); big.textContent = out.text; st.textContent = out.steps || "";
+    }
+    o.fields.forEach(function (f) { f.node.addEventListener("input", run); f.node.addEventListener("change", run); });
+    pcts.appendChild(card); run();
+  }
+  var money = function (x) { return C.formatNum(x, { dec: 2 }); };
+  pctCard({ title: "What is X% of Y?", fields: [{ label: "Percent", def: "15" }, { label: "Of", def: "80" }], calc: function (v) { var r = C.PCT.of(v[0], v[1]); return { text: C.formatNum(r.r, { sig: 10 }), steps: r.steps }; } });
+  pctCard({ title: "X is what percent of Y?", fields: [{ label: "X", def: "12" }, { label: "Y", def: "48" }], calc: function (v) { if (v[1] === 0) return { text: "—", steps: "Y can't be zero." }; var r = C.PCT.isWhat(v[0], v[1]); return { text: C.formatNum(r.r, { sig: 8 }) + "%", steps: r.steps }; } });
+  pctCard({ title: "Percentage change from A to B", fields: [{ label: "From (A)", def: "50" }, { label: "To (B)", def: "65" }], calc: function (v) { if (v[0] === 0) return { text: "—", steps: "A can't be zero." }; var r = C.PCT.change(v[0], v[1]); return { text: (r.r > 0 ? "+" : "") + C.formatNum(r.r, { sig: 8 }) + "% " + (r.r > 0 ? "(increase)" : r.r < 0 ? "(decrease)" : "(no change)"), steps: r.steps }; } });
+  pctCard({ title: "Increase or decrease a number by a percent", fields: [{ label: "Number", def: "200" }, { label: "Percent", def: "20" }, { label: "Direction", def: "up", options: [["up", "Increase"], ["down", "Decrease"]] }], calc: function (v) { var r = C.PCT[v[2]](v[0], v[1]); return { text: C.formatNum(r.r, { sig: 10 }), steps: r.steps }; } });
+  pctCard({ title: "Work back to the original number", fields: [{ label: "Number now", def: "80" }, { label: "Percent", def: "20" }, { label: "It was", def: "off", options: [["off", "reduced by the percent"], ["on", "increased by the percent"]] }], calc: function (v) { if (v[2] === "off" && v[1] === 100) return { text: "—", steps: "Can't undo a 100% reduction." }; var r = C.PCT.original(v[0], v[1], v[2]); return { text: C.formatNum(r.r, { sig: 10 }), steps: r.steps }; } });
+  pctCard({ title: "Sale price with tax", fields: [{ label: "Price", def: "120" }, { label: "Discount %", def: "25" }, { label: "Tax %", def: "8.5" }], calc: function (v) { var d = v[0] * v[1] / 100, a = v[0] - d, t = a * v[2] / 100; return { text: money(a + t), steps: "price " + money(v[0]) + " − discount " + money(d) + " = " + money(a) + ", plus tax " + money(t) }; } });
+  pctCard({ title: "Tip and split the bill", fields: [{ label: "Bill", def: "86.40" }, { label: "Tip %", def: "18" }, { label: "People", def: "3" }], calc: function (v) { var n = Math.max(1, Math.round(v[2])), tip = v[0] * v[1] / 100, tot = v[0] + tip; return { text: money(tot / n) + " each", steps: "tip " + money(tip) + ", total " + money(tot) + ", split " + n + " way" + (n > 1 ? "s" : "") }; } });
+
+  // ---------- paper & screens
+  function buildPaper() {
+    var t = $("paper"); clear(t);
+    var h = el("tr"); ["Size", "mm", "cm", "inches", "72 dpi (px)", "150 dpi (px)", "300 dpi (px)"].forEach(function (x, i) { h.appendChild(el("th", "", x)); }); t.appendChild(h);
+    C.PAPER.forEach(function (p) {
+      var tr = el("tr"); tr.appendChild(el("td", "", p[0]));
+      var w = p[1], hh = p[2], f = function (x) { return C.formatNum(x, { sig: 5 }); };
+      tr.appendChild(el("td", "", f(w) + " × " + f(hh)));
+      tr.appendChild(el("td", "", f(w / 10) + " × " + f(hh / 10)));
+      tr.appendChild(el("td", "", C.formatNum(w / 25.4, { dec: 2 }) + " × " + C.formatNum(hh / 25.4, { dec: 2 })));
+      [72, 150, 300].forEach(function (d) { tr.appendChild(el("td", "", Math.round(w / 25.4 * d) + " × " + Math.round(hh / 25.4 * d))); });
+      t.appendChild(tr);
+    });
+  }
+  function img() {
+    var w = num("ipw"), h = num("iph"), d = +$("idpi").value;
+    if (isNaN(w) || isNaN(h) || w <= 0 || h <= 0) $("ires").textContent = "—";
+    else $("ires").textContent = C.formatNum(w / d * 2.54, { dec: 1 }) + " × " + C.formatNum(h / d * 2.54, { dec: 1 }) + " cm  =  " + C.formatNum(w / d, { dec: 2 }) + " × " + C.formatNum(h / d, { dec: 2 }) + " in";
+    var pw = num("ipcw"), ph = num("ipch"), u = $("ipcu").value, inch = u === "cm" ? 1 / 2.54 : u === "mm" ? 1 / 25.4 : 1;
+    if (isNaN(pw) || isNaN(ph) || pw <= 0 || ph <= 0) $("ires2").textContent = "—";
+    else $("ires2").textContent = Math.ceil(pw * inch * d) + " × " + Math.ceil(ph * inch * d) + " pixels needed at " + d + " dpi";
+  }
+  on(["ipw", "iph", "idpi", "ipcw", "ipch", "ipcu"], img);
+  function screen() {
+    var d = num("sd"), big = $("sres"), st = $("ssteps"); st.textContent = "";
+    if (isNaN(d) || d <= 0) { big.textContent = "—"; return; }
+    var di = $("sdu").value === "cm" ? d / 2.54 : d, ar = $("sa").value.split(":").map(parseFloat), s = C.screenSize(di, ar[0], ar[1]);
+    big.textContent = C.formatNum(s.w * 2.54, { dec: 1 }) + " × " + C.formatNum(s.h * 2.54, { dec: 1 }) + " cm  =  " + C.formatNum(s.w, { dec: 1 }) + " × " + C.formatNum(s.h, { dec: 1 }) + " in";
+    var w = num("sw"), h = num("sh");
+    if (!isNaN(w) && !isNaN(h) && w > 0 && h > 0) {
+      var p = C.ppi(w, h, di);
+      st.textContent = C.formatNum(p, { dec: 1 }) + " PPI (pixels per inch), " + C.formatNum(p / 2.54, { dec: 1 }) + " pixels per cm. Each pixel is " + C.formatNum(25.4 / p, { sig: 3 }) + " mm wide. " + (Math.abs(w / h - ar[0] / ar[1]) > 0.02 ? "Note: this resolution does not match the shape you picked." : "");
+    }
+  }
+  on(["sd", "sdu", "sa", "sw", "sh"], screen);
+
+  // ---------- defaults
+  $("hft").value = "5"; $("hin").value = "11"; heightFrom(71, "none");
+  $("wst").value = "11"; $("wlb").value = "4"; weightFrom(158, "none");
+  $("ot").value = "180"; buildGas(); oven(); buildCups();
+  $("ds").value = "5"; $("dr").value = "100"; dl();
+  $("ts").value = "5"; $("th").value = "1"; $("tm").value = "0"; tr_();
+  $("ks").value = "1"; drive();
+  buildPaper();
+  $("ipw").value = "6000"; $("iph").value = "4000"; $("ipcw").value = "21"; $("ipch").value = "29.7"; img();
+  $("sd").value = "27"; $("sw").value = "2560"; $("sh").value = "1440"; screen();
+  setCat(C.CATS[0]);
+  showTab("convert");
+})();
+
+</script>
+</body>
+</html>
